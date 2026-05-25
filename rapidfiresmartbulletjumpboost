@@ -140,6 +140,6 @@ end
 
 game:GetService("StarterGui"):SetCore("SendNotification", {
     Title = "rewamu",
-    Text = "rejoin to disable the script",
+    Text = "rejoin to disable the script, antifling needs to be off for it to work",
     Duration = 5,
 })
