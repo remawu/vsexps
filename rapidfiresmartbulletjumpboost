@@ -1,0 +1,139 @@
+local UserInputService = game:GetService("UserInputService")
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local CoreGui = game:GetService("CoreGui")
+local LocalPlayer = Players.LocalPlayer
+
+local CONFIG = {
+    TargetJumpPower = 225,
+    Keybind = "B"
+}
+
+local jumpEnabled = false
+local currentHumanoid = nil
+
+local function applyJumpBoost()
+    if not currentHumanoid then return end
+    if jumpEnabled and currentHumanoid.JumpPower ~= CONFIG.TargetJumpPower then
+        currentHumanoid.JumpPower = CONFIG.TargetJumpPower
+    end
+end
+
+local function restoreJump()
+    if currentHumanoid and currentHumanoid.JumpPower == CONFIG.TargetJumpPower then
+        currentHumanoid.JumpPower = 50
+    end
+end
+
+local function hookHumanoid(hum)
+    currentHumanoid = hum
+    if jumpEnabled then applyJumpBoost() end
+    hum:GetPropertyChangedSignal("JumpPower"):Connect(applyJumpBoost)
+end
+
+local function onCharacterAdded(character)
+    local hum = character:WaitForChild("Humanoid", 5)
+    if hum then hookHumanoid(hum) end
+end
+
+if LocalPlayer.Character then onCharacterAdded(LocalPlayer.Character) end
+LocalPlayer.CharacterAdded:Connect(onCharacterAdded)
+RunService.RenderStepped:Connect(applyJumpBoost)
+
+local function isMobile()
+    return UserInputService.TouchEnabled or
+           UserInputService:GetPlatform() == Enum.Platform.IOS or
+           UserInputService:GetPlatform() == Enum.Platform.Android
+end
+
+if isMobile() then
+    local buttonConfig = {
+        ButtonTextOn = "ON",
+        ButtonTextOff = "OFF",
+        ButtonColorOn = Color3.fromRGB(0, 170, 255),
+        ButtonColorOff = Color3.fromRGB(255, 255, 255),
+        ButtonSize = 60,
+        ButtonPosition = UDim2.new(0.75, 0, 0.75, 0)
+    }
+
+    local screenGui = Instance.new("ScreenGui")
+    screenGui.Name = "JumpBoostToggle"
+    screenGui.Parent = CoreGui
+    screenGui.ResetOnSpawn = false
+    screenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+
+    local button = Instance.new("TextButton")
+    button.Size = UDim2.new(0, buttonConfig.ButtonSize, 0, buttonConfig.ButtonSize)
+    button.Position = buttonConfig.ButtonPosition
+    button.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+    button.BackgroundTransparency = 0.5
+    button.TextColor3 = Color3.fromRGB(255, 255, 255)
+    button.Font = Enum.Font.GothamBold
+    button.TextSize = 14
+    button.Text = buttonConfig.ButtonTextOff
+    button.BorderSizePixel = 0
+    button.AutoButtonColor = false
+    button.Parent = screenGui
+
+    local corner = Instance.new("UICorner")
+    corner.CornerRadius = UDim.new(1, 0)
+    corner.Parent = button
+
+    local stroke = Instance.new("UIStroke")
+    stroke.Thickness = 3
+    stroke.Color = buttonConfig.ButtonColorOff
+    stroke.Transparency = 0
+    stroke.Parent = button
+
+    local function toggle()
+        jumpEnabled = not jumpEnabled
+        if jumpEnabled then
+            applyJumpBoost()
+            button.Text = buttonConfig.ButtonTextOn
+            stroke.Color = buttonConfig.ButtonColorOn
+        else
+            restoreJump()
+            button.Text = buttonConfig.ButtonTextOff
+            stroke.Color = buttonConfig.ButtonColorOff
+        end
+    end
+
+    local dragStart, startPos, moved
+    button.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+            dragStart = input.Position
+            startPos = button.Position
+            moved = false
+        end
+    end)
+    button.InputChanged:Connect(function(input)
+        if dragStart and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+            local delta = input.Position - dragStart
+            if delta.Magnitude > 3 then moved = true end
+            button.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+        end
+    end)
+    button.InputEnded:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+            if not moved then toggle() end
+            dragStart = nil
+            startPos = nil
+        end
+    end)
+    button.MouseButton2Click:Connect(toggle)
+else
+    local toggleKey = Enum.KeyCode[CONFIG.Keybind:upper()]
+    if toggleKey then
+        UserInputService.InputBegan:Connect(function(input, gameProcessed)
+            if gameProcessed then return end
+            if input.KeyCode == toggleKey then
+                jumpEnabled = not jumpEnabled
+                if jumpEnabled then
+                    applyJumpBoost()
+                else
+                    restoreJump()
+                end
+            end
+        end)
+    end
+end
