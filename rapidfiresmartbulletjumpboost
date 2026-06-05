@@ -1,45 +1,45 @@
-local UserInputService = game:GetService("UserInputService")
-local Players = game:GetService("Players")
-local RunService = game:GetService("RunService")
-local CoreGui = game:GetService("CoreGui")
-local LocalPlayer = Players.LocalPlayer
+local uis = game:GetService("UserInputService")
+local plrs = game:GetService("Players")
+local rs = game:GetService("RunService")
+local cg = game:GetService("CoreGui")
+local lp = plrs.LocalPlayer
 
-local jumpEnabled = false
-local isfiring = false
+local jumpOn = false
+local firing = false
 local lastFire = 0
-local currentHumanoid = nil
+local hum = nil
 
 local function applyJump()
-    if currentHumanoid and jumpEnabled and currentHumanoid.JumpPower ~= shared.config.JumpPower then
-        currentHumanoid.JumpPower = shared.config.JumpPower
+    if hum and jumpOn and hum.JumpPower ~= shared.config.JumpPower then
+        hum.JumpPower = shared.config.JumpPower
     end
 end
 
 local function restoreJump()
-    if currentHumanoid and currentHumanoid.JumpPower == shared.config.JumpPower then
-        currentHumanoid.JumpPower = 50
+    if hum and hum.JumpPower == shared.config.JumpPower then
+        hum.JumpPower = 50
     end
 end
 
-local function hookHumanoid(hum)
-    currentHumanoid = hum
-    hum:GetPropertyChangedSignal("JumpPower"):Connect(function()
-        if jumpEnabled and currentHumanoid.JumpPower ~= shared.config.JumpPower then
-            currentHumanoid.JumpPower = shared.config.JumpPower
+local function hookHum(h)
+    hum = h
+    h:GetPropertyChangedSignal("JumpPower"):Connect(function()
+        if jumpOn and hum.JumpPower ~= shared.config.JumpPower then
+            hum.JumpPower = shared.config.JumpPower
         end
     end)
 end
 
-local function onCharacterAdded(char)
-    local hum = char:WaitForChild("Humanoid", 5)
-    if hum then hookHumanoid(hum) end
+local function onChar(char)
+    local h = char:WaitForChild("Humanoid", 5)
+    if h then hookHum(h) end
 end
 
-if LocalPlayer.Character then onCharacterAdded(LocalPlayer.Character) end
-LocalPlayer.CharacterAdded:Connect(onCharacterAdded)
+if lp.Character then onChar(lp.Character) end
+lp.CharacterAdded:Connect(onChar)
 
 local function getGun()
-    local char = LocalPlayer.Character
+    local char = lp.Character
     if not char then return nil end
     for _, tool in ipairs(char:GetChildren()) do
         if tool:IsA("Tool") and tool:FindFirstChild("Ammo") then
@@ -95,11 +95,11 @@ local function setupChar(char)
     end)
 end
 
-if LocalPlayer.Character then setupChar(LocalPlayer.Character) end
-LocalPlayer.CharacterAdded:Connect(setupChar)
+if lp.Character then setupChar(lp.Character) end
+lp.CharacterAdded:Connect(setupChar)
 
-local function rapidFire()
-    if not isfiring then return end
+local function rapid()
+    if not firing then return end
     if tick() - lastFire < 0.001 then return end
     local gun = getGun()
     if gun then
@@ -108,100 +108,98 @@ local function rapidFire()
     end
 end
 
-UserInputService.InputBegan:Connect(function(input, gameProcessed)
-    if gameProcessed then return end
-    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-        isfiring = true
+uis.InputBegan:Connect(function(inp, gp)
+    if gp then return end
+    if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
+        firing = true
     end
 end)
 
-UserInputService.InputEnded:Connect(function(input, gameProcessed)
-    if gameProcessed then return end
-    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-        isfiring = false
+uis.InputEnded:Connect(function(inp, gp)
+    if gp then return end
+    if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
+        firing = false
     end
 end)
 
 local function isMobile()
-    return UserInputService.TouchEnabled or
-           UserInputService:GetPlatform() == Enum.Platform.IOS or
-           UserInputService:GetPlatform() == Enum.Platform.Android
+    return uis.TouchEnabled or uis:GetPlatform() == Enum.Platform.IOS or uis:GetPlatform() == Enum.Platform.Android
 end
 
 if isMobile() then
-    local screenGui = Instance.new("ScreenGui")
-    screenGui.Name = "JumpToggle"
-    screenGui.Parent = CoreGui
-    screenGui.ResetOnSpawn = false
-    screenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+    local gui = Instance.new("ScreenGui")
+    gui.Name = "JumpToggle"
+    gui.Parent = cg
+    gui.ResetOnSpawn = false
+    gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 
-    local button = Instance.new("TextButton")
-    button.Size = UDim2.new(0, 60, 0, 60)
-    button.Position = UDim2.new(0.75, 0, 0.75, 0)
-    button.BackgroundColor3 = Color3.fromRGB(100, 100, 100)
-    button.BackgroundTransparency = 0.5
-    button.TextColor3 = Color3.fromRGB(255, 255, 255)
-    button.Font = Enum.Font.GothamBold
-    button.TextSize = 14
-    button.Text = "OFF"
-    button.BorderSizePixel = 0
-    button.AutoButtonColor = false
-    button.Parent = screenGui
+    local btn = Instance.new("TextButton")
+    btn.Size = UDim2.new(0, 60, 0, 60)
+    btn.Position = UDim2.new(0.75, 0, 0.75, 0)
+    btn.BackgroundColor3 = Color3.fromRGB(100, 100, 100)
+    btn.BackgroundTransparency = 0.5
+    btn.TextColor3 = Color3.fromRGB(255, 255, 255)
+    btn.Font = Enum.Font.GothamBold
+    btn.TextSize = 14
+    btn.Text = "OFF"
+    btn.BorderSizePixel = 0
+    btn.AutoButtonColor = false
+    btn.Parent = gui
 
     local corner = Instance.new("UICorner")
     corner.CornerRadius = UDim.new(1, 0)
-    corner.Parent = button
+    corner.Parent = btn
 
-    local function updateButton()
-        if jumpEnabled then
-            button.Text = "ON"
-            button.BackgroundColor3 = Color3.fromRGB(0, 170, 255)
+    local function updateBtn()
+        if jumpOn then
+            btn.Text = "ON"
+            btn.BackgroundColor3 = Color3.fromRGB(0, 170, 255)
         else
-            button.Text = "OFF"
-            button.BackgroundColor3 = Color3.fromRGB(100, 100, 100)
+            btn.Text = "OFF"
+            btn.BackgroundColor3 = Color3.fromRGB(100, 100, 100)
         end
     end
 
     local function toggle()
-        jumpEnabled = not jumpEnabled
-        if jumpEnabled then
+        jumpOn = not jumpOn
+        if jumpOn then
             applyJump()
         else
             restoreJump()
         end
-        updateButton()
+        updateBtn()
     end
 
     local dragStart, startPos, moved
-    button.InputBegan:Connect(function(input)
-        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-            dragStart = input.Position
-            startPos = button.Position
+    btn.InputBegan:Connect(function(inp)
+        if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
+            dragStart = inp.Position
+            startPos = btn.Position
             moved = false
         end
     end)
-    button.InputChanged:Connect(function(input)
-        if dragStart and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
-            local delta = input.Position - dragStart
+    btn.InputChanged:Connect(function(inp)
+        if dragStart and (inp.UserInputType == Enum.UserInputType.MouseMovement or inp.UserInputType == Enum.UserInputType.Touch) then
+            local delta = inp.Position - dragStart
             if delta.Magnitude > 3 then moved = true end
-            button.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+            btn.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
         end
     end)
-    button.InputEnded:Connect(function(input)
-        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+    btn.InputEnded:Connect(function(inp)
+        if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
             if not moved then toggle() end
             dragStart = nil
             startPos = nil
         end
     end)
 else
-    local toggleKey = Enum.KeyCode[shared.config.Keybind:upper()]
-    if toggleKey then
-        UserInputService.InputBegan:Connect(function(input, gameProcessed)
-            if gameProcessed then return end
-            if input.KeyCode == toggleKey then
-                jumpEnabled = not jumpEnabled
-                if jumpEnabled then
+    local key = Enum.KeyCode[shared.config.Keybind:upper()]
+    if key then
+        uis.InputBegan:Connect(function(inp, gp)
+            if gp then return end
+            if inp.KeyCode == key then
+                jumpOn = not jumpOn
+                if jumpOn then
                     applyJump()
                 else
                     restoreJump()
@@ -211,13 +209,13 @@ else
     end
 end
 
-RunService.RenderStepped:Connect(function()
+rs.RenderStepped:Connect(function()
     applyJump()
-    rapidFire()
+    rapid()
 end)
 
 game:GetService("StarterGui"):SetCore("SendNotification", {
     Title = "rewamu",
-    Text = "update 1.1",
+    Text = "update 1.2",
     Duration = 5,
 })
